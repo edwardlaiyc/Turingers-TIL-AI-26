@@ -3,10 +3,10 @@
 LoRA trains only ~2M of 244M parameters, so it runs alongside the NLP
 container with ~300 MB GPU instead of 3+ GB for full fine-tuning.
 
-Usage (run on GCP instance, NOT inside Docker):
-    python /home/jupyter/TuringersTilAI/asr/train_asr.py
+Usage (run on a training machine with the private ASR dataset restored):
+    python asr/train_asr.py
 
-Outputs a merged CTranslate2 model to /workspace/whisper-finetuned-ct2/.
+Outputs a merged CTranslate2 model to the configured CT2 output directory.
 """
 
 import json

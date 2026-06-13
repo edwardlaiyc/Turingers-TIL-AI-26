@@ -1,29 +1,31 @@
-﻿# DSTA BrainHack 2026 TIL-AI
+# DSTA BrainHack 2026 TIL-AI
 
-Welcome to Team Turingers' repository for **DSTA BrainHack TIL-AI 2026**.
-> **Public showcase note:** model weights, competition-provided data, generated artifacts, private handover notes, and VM-specific operational details are intentionally omitted from this repository. See [PUBLICATION_NOTE.md](PUBLICATION_NOTE.md).
+<p align="center">
+  <img src="assets/brainhack_visual.png" alt="DSTA BrainHack 2026 TIL-AI" width="760">
+</p>
 
+Welcome to our public showcase for **DSTA BrainHack TIL-AI 2026**.
 
-This project showcases our work across a full-stack AI competition system: autonomous exploration, speech recognition, computer vision, retrieval QA, adversarial noising, and finals orchestration. The challenge was not only to build accurate models, but to package them into reliable offline services that could run together under competition constraints.
+This project documents how we approached a full-stack AI competition system spanning autonomous exploration, speech recognition, computer vision, retrieval QA, adversarial noising, and finals orchestration. The challenge was not only to build accurate models, but to package them as reliable offline services that could run together under time and resource constraints.
 
 ## Competition Achievement
 
-We reached the **Semifinals** of DSTA BrainHack TIL-AI 2026, placing among the **top 20 teams in the Advanced Track**.
+We reached the **Semifinals** of DSTA BrainHack TIL-AI 2026 in the Advanced Track.
 
-That result came from building and iterating on multiple AI systems in parallel, then integrating them into a containerized competition stack that could respond to real-time game events and mission batches.
+The result came from iterating on multiple AI systems in parallel, then integrating them into a containerized stack that could respond to real-time game events and mission batches.
 
 ## System Overview
 
-| Track | What It Solves | Our Approach |
+| Track | Problem | Public Showcase Contents |
 | --- | --- | --- |
-| AE | Autonomous game-playing agent | RecurrentPPO LSTM policy with heuristic strategy baselines |
-| ASR | Noisy multilingual speech transcription | Language-routed Whisper and MMS inference pipeline |
-| CV | Object detection in images | YOLOv8 detector with high-resolution inference |
-| NLP | Retrieval question answering | BM25Plus retrieval-only RAG system |
-| Noise | Adversarial image noising | Lightweight passthrough-focused endpoint |
-| Finals | End-to-end system orchestration | Async participant server dispatching to task containers |
+| AE | Autonomous game-playing agent | Recurrent policy serving path, heuristic baselines, strategy profiles |
+| ASR | Noisy multilingual speech transcription | Language-routed inference service and fine-tuning script |
+| CV | Object detection in images | YOLOv8 serving code and deployment-facing inference settings |
+| NLP | Retrieval question answering | BM25Plus retrieval-only QA pipeline and analysis tools |
+| Noise | Adversarial image noising | Lightweight passthrough baseline service |
+| Finals | Multi-service competition orchestration | Async participant server and local task dispatch code |
 
-The finals server connects to the competition server over WebSocket, handles per-step AE observations, ingests the NLP corpus, and dispatches ASR/CV/NLP/Noise mission batches concurrently to local model containers. Each task service exposes a FastAPI endpoint and is packaged as an isolated Docker image.
+Each task service exposes a FastAPI endpoint and is packaged as an isolated Docker image. The finals participant server connects to the competition server over WebSocket, handles per-step AE observations, ingests the NLP corpus, and dispatches ASR/CV/NLP/Noise mission batches concurrently to local model containers.
 
 ## Technical Deep Dive
 
@@ -31,148 +33,170 @@ The finals server connects to the competition server over WebSocket, handles per
 
 **Challenge:** Transcribe noisy multilingual speech accurately while keeping inference fast enough for competition use.
 
-**Our Approach:**
+**Our Methodology:**
 
 We built a routed ASR pipeline instead of relying on one model for every language.
 
-- **Language identification:** A Whisper medium CTranslate2 model detects the language from the first few seconds of audio.
-- **Model routing:** English and Malay are routed to a Whisper original model, Chinese is routed to a Whisper turbo model, and Tamil is routed to an MMS adapter.
-- **Domain prompting:** The ASR prompt is seeded with Clairos-specific entities and proper nouns mined from the competition corpus.
-- **Post-processing:** The pipeline filters common hallucination outputs and converts Chinese output to simplified Chinese.
-- **Fine-tuning exploration:** The repo also includes a LoRA fine-tuning script for Whisper small, including adapter merging and CTranslate2 conversion.
+- **Language identification:** A CTranslate2 Whisper model detects the language from the first few seconds of audio.
+- **Model routing:** Different language families are routed to the model path that performed best for that language during experimentation.
+- **Domain prompting:** The ASR prompt is seeded with domain-specific entities and proper nouns observed during competition preparation.
+- **Post-processing:** The pipeline filters common hallucination patterns and normalizes Chinese output to simplified Chinese.
+- **Fine-tuning exploration:** The repo includes a LoRA fine-tuning script for Whisper small, including adapter merging and CTranslate2 conversion.
 
-**What we learned:** model routing and domain-aware prompting can matter as much as raw model size. A practical ASR system needs language handling, cleanup rules, and deployment-aware inference choices.
+**Key technique:** treat multilingual ASR as a routing and cleanup problem, not only a model-selection problem.
 
 ### 2. Computer Vision
 
-**Challenge:** Detect and classify challenge objects in images with strong accuracy and practical latency.
+**Challenge:** Detect and classify challenge objects in images with strong recall while preserving practical latency.
 
-**Our Approach:**
+**Our Methodology:**
 
-Our CV service uses a YOLOv8 large detector loaded from `best_yolo.pt`.
+Our serving path uses a YOLOv8 detector with deployment-oriented inference settings.
 
-- **High-resolution inference:** Images are evaluated at `imgsz=1280` to preserve object detail.
+- **High-resolution inference:** Images are evaluated at a larger input size to preserve small-object detail.
 - **GPU-aware serving:** The model uses CUDA when available, half precision inference, and agnostic NMS.
-- **Detection tuning:** A low confidence threshold is used to preserve recall, with NMS controlling duplicate predictions.
-- **Training pipeline:** The repo includes a staged training pipeline using progressive freezing, robust augmentation, and weight averaging across checkpoints.
+- **Recall-oriented thresholding:** A lower confidence threshold keeps candidate detections alive, with NMS controlling duplicates.
+- **Training workflow:** In the private competition repo, the model was selected through staged fine-tuning, augmentation experiments, checkpoint comparison, and weight-selection validation.
 
-**What we learned:** object detection performance came from the full training and deployment pipeline, not just the base model. Augmentation, staged fine-tuning, inference thresholds, and GPU settings all affected the final system.
+**Key technique:** object detection performance came from the full training and serving pipeline, not just the base detector.
 
 ### 3. Natural Language Processing
 
-**Challenge:** Answer questions from a competition corpus quickly and accurately, including unanswerable questions.
+**Challenge:** Answer questions from a provided corpus quickly and accurately, including questions that should be rejected as unanswerable.
 
-**Our Approach:**
+**Our Methodology:**
 
 Our NLP solution intentionally uses a retrieval-only design: no LLM generator, no dense embedding reranker, and no external calls.
 
 - **Sparse retrieval:** BM25Plus with Snowball stemming and stopword removal.
 - **Document-aware chunking:** Documents are split into metadata/header chunks and body chunks, with titles carried into body chunks for context.
-- **Identifier matching:** Hyphenated tokens such as document IDs, codes, and dates are preserved alongside normal word tokens.
-- **Cross-document support:** The system returns the top 6 chunks while allowing at most 2 chunks per document.
-- **Abstention calibration:** Low BM25 score, low vocabulary coverage, and real-world year markers are used to catch out-of-corpus questions.
+- **Identifier matching:** Hyphenated IDs, codes, and dates are preserved alongside normal tokenized forms.
+- **Cross-document support:** The retriever can return multiple chunks while capping how many come from the same document.
+- **Abstention calibration:** Low retrieval score, low vocabulary coverage, and real-world year markers are used to catch out-of-corpus questions.
 
-Repo notes record a last-known NLP leaderboard context of approximately **0.816 accuracy** and **0.991 speed**, with local training analysis improving from **0.8953** to **0.9416** after retrieval changes.
-
-**What we learned:** under strict latency constraints, a simple retrieval system with careful chunking and calibration can be more dependable than a heavier generative pipeline.
+**Key technique:** under strict latency constraints, a calibrated sparse retrieval system can be more dependable than a heavier generative RAG stack.
 
 ### 4. Autonomous Exploration
 
 **Challenge:** Build an agent that can navigate a multi-agent game environment, collect useful tiles, avoid threats, and attack opponents.
 
-**Our Approach:**
+**Our Methodology:**
 
-Our final AE serving path uses a recurrent reinforcement learning policy:
+Our final AE serving path supported both a learned recurrent policy and heuristic strategy profiles.
 
-- **Policy:** RecurrentPPO with an LSTM policy.
-- **Checkpoint:** `policy_435.zip`.
-- **Observation:** A flattened 891-dimensional vector containing viewcone state, step, direction, bomb count, location, base location, and action mask.
-- **State handling:** LSTM state persists across `/ae` calls and resets on `/reset` or a new round.
-- **Known repo-backed result:** `policy_435.zip` was recorded in repo notes as a banked AE leaderboard score of **0.608**.
+- **Recurrent policy path:** The private submission served a RecurrentPPO LSTM checkpoint with persistent hidden state across `/ae` calls.
+- **Observation design:** The serving layer flattens game state into a fixed-width vector including viewcone state, step, direction, bomb count, location, base location, and action mask.
+- **State handling:** LSTM state resets on `/reset` or at the start of a new round.
+- **Heuristic baselines:** The public repo includes local value-based planning logic over the visible viewcone.
+- **Personality profiles:** Profiles such as `siege_engineer`, `duelist_ambusher`, `nomad_forager`, and `phase_raider` were used to test behaviorally distinct opponents and fallback strategies.
 
-We also built a heuristic AE family for experimentation and fallback behavior. The heuristic manager performs local value iteration over the visible viewcone, applies shaped rewards for enemy bases, agents, missions, resources, bombs, and exploration, and includes anti-oscillation logic. Strategy profiles such as `siege_engineer`, `duelist_ambusher`, `nomad_forager`, and `phase_raider` were created to test behaviorally distinct opponents.
-
-**What we learned:** reinforcement learning gave us a stronger submission path, while heuristic agents remained valuable for debugging, baselines, and understanding strategic failure modes.
+**Key technique:** learned policies were useful for the strongest submission path, while heuristic agents remained valuable for debugging, stress testing, and training-opponent diversity.
 
 ### 5. Adversarial Noising
 
 **Challenge:** Perturb images for the CV challenge while still satisfying the service contract.
 
-**Our Approach:**
+**Our Methodology:**
 
-This track was intentionally deprioritized relative to AE, NLP, ASR, CV, and finals reliability. The current noising endpoint is lightweight and largely passthrough-focused.
+This track was intentionally deprioritized relative to AE, NLP, ASR, CV, and finals reliability. The public endpoint is a lightweight passthrough baseline that preserves request/response correctness.
 
-**What we learned:** competition engineering is a prioritization problem. With limited time, we chose to invest more heavily in tracks and infrastructure where iteration was producing clearer score and reliability gains.
+**Key technique:** competition engineering requires prioritization. We invested most heavily in tracks where iteration was producing clearer score and reliability gains.
 
-### 6. Server and Deployment
+### 6. Finals Orchestration
 
-**Challenge:** Package all models into an offline, multi-container system that can run under finals conditions.
+**Challenge:** Package all task models into an offline, multi-container system that can run under finals conditions.
 
-**Our Approach:**
+**Our Methodology:**
 
-- **Cloud development workflow:** We used GCP Workbench instances for training, Docker builds, local competition tests, and submissions.
 - **Containerized services:** Each task runs as an independent Dockerized FastAPI service.
-- **Async orchestration:** The finals participant server uses `asyncio` and `httpx` to dispatch mission batches while continuing to process game events.
-- **WebSocket integration:** The participant server connects to the competition server, receives task messages, and sends results back in the expected format.
-- **Health checks:** Docker Compose health checks ensure the stack only starts once required services are ready.
-- **Offline-first design:** Models and dependencies are packaged into containers to avoid relying on external network access during evaluation.
+- **Async dispatch:** The finals participant server uses `asyncio` and `httpx` to dispatch mission batches without blocking the AE event loop.
+- **WebSocket integration:** The participant server listens for competition messages and sends results back in the expected format.
+- **Corpus lifecycle:** The NLP corpus is ingested once, then polled until the retrieval index is ready.
+- **Offline-first design:** Competition submissions were built to avoid relying on external network access during evaluation.
 
-**What we learned:** the model is only part of the submission. Reliability, startup behavior, health checks, request formats, batching, and failure handling are all part of the competitive system.
+**Key technique:** reliability, startup behavior, batching, health checks, and failure handling mattered as much as model quality.
 
-## Reflections and Key Learnings
+## Reflections
 
-- **Models are only half the story.** Strong models still need careful serving, batching, and integration to survive a timed competition environment.
-- **Simple systems can win under constraints.** Our NLP pipeline stayed retrieval-only because speed, determinism, and calibration were more valuable than generation complexity.
-- **Routing beats one-size-fits-all.** ASR improved by detecting language and choosing the best model path for each audio sample.
-- **Hybrid thinking helps.** AE work benefited from both learned policies and interpretable heuristics.
-- **MLOps mattered.** Docker, FastAPI, health checks, local test scripts, and clear handover notes made the system easier to iterate and submit.
-- **Prioritization was necessary.** We learned to put effort where it most improved score, reliability, or learning value.
+### Models are only half the system
+
+Strong model choices did not automatically produce strong submissions. Each model still had to start reliably, accept the competition request format, batch inputs correctly, return valid JSON, and stay within runtime constraints. The biggest practical lesson was that model quality and service reliability have to be developed together.
+
+For example, ASR and CV both depended on heavy model stacks, but the submitted system also needed predictable startup, GPU-aware inference, and clean request handling. The finals server reinforced the same lesson at a larger scale: even a good per-track model can fail the overall mission if orchestration, health checks, or response formatting are brittle.
+
+### Simple systems can be strong under constraints
+
+The NLP track was the clearest example. A retrieval-only BM25Plus system gave us speed, determinism, and controllable failure behavior. Instead of adding a generator or dense reranker by default, we focused on chunking, tokenization, document caps, and abstention calibration.
+
+That made the system easier to reason about. When it failed, we could inspect retrieved chunks, token overlap, score thresholds, and document selection directly. Under competition constraints, that observability was more valuable than a heavier black-box pipeline.
+
+### Routing beats one-size-fits-all
+
+ASR improved when we stopped treating multilingual transcription as a single-model problem. Different languages and noise patterns needed different handling, so we added language detection, routed inference, domain prompting, and cleanup rules.
+
+The broader lesson is that a small amount of task-specific routing can be more effective than simply scaling one model. This also showed up in AE, where heuristic profiles exposed different behaviors and failure modes that a single baseline opponent would not reveal.
+
+### Hybrid systems are practical
+
+AE benefited from both reinforcement learning and hand-built heuristics. The recurrent policy gave us the learned behavior path, while heuristic agents gave us debuggable baselines, fallback behavior, and opponent diversity for experimentation.
+
+The heuristics were not just a weaker alternative. They made it easier to understand what the learned policy was failing to do, test tactical ideas quickly, and create behaviorally distinct opponents. That made the overall iteration loop faster.
+
+### Deployment constraints shape model design
+
+The competition setting pushed us toward offline-first, containerized services. That affected model choices, dependency choices, and inference paths. A method that looked attractive in a notebook was not always worth using if it made the Docker image fragile, slowed startup, or introduced network assumptions.
+
+This was especially important for finals orchestration. The system had to handle AE step messages, mission batches, corpus ingestion, and concurrent task dispatch without blocking the whole stack. Engineering the serving layer was part of the ML solution, not just packaging around it.
+
+### Prioritization mattered
+
+We could not optimize every track equally. Noise was intentionally kept as a lightweight baseline while we spent more time on AE, ASR, CV, NLP, and finals reliability. That was a deliberate competition tradeoff: focus effort where each iteration had the clearest chance of improving the final outcome.
+
+The main takeaway was that competition engineering is not only about maximizing each component in isolation. It is about choosing the next most valuable improvement across accuracy, latency, reliability, and integration risk.
+
+## What Is Omitted
+
+The private competition repository contained assets that should not be published:
+
+- model checkpoints and trained weights
+- competition-provided datasets and corpora
+- generated outputs and local experiment artifacts
+- VM-specific handover notes and submission workflows
+- private submodules and local test competition infrastructure
+
+Where those assets are referenced by code, this public repo keeps the surrounding implementation to show the serving and integration approach, but the exact private artifacts are not included.
 
 ## Repository Guide
 
 | Path | Purpose |
 | --- | --- |
-| `ae/` | AE policy serving, LSTM checkpoint selection, heuristic profiles |
-| `asr/` | ASR inference service and Whisper LoRA training script |
-| `cv/` | YOLOv8 inference service and CV training pipeline |
-| `nlp/` | BM25Plus retrieval QA system and analysis tooling |
-| `noise/` | Adversarial noising endpoint |
-| `til-26-finals/` | Finals participant server, compose setup, and local competition test server |
-| `train/` | AE training and benchmarking experiments |
-| `test/` | Local task-level test utilities |
+| `ae/` | AE serving code, heuristic planner, and strategy profiles |
+| `asr/` | ASR inference service, routing logic, and Whisper LoRA training script |
+| `cv/` | YOLOv8 inference service and deployment-facing detector settings |
+| `nlp/` | BM25Plus retrieval QA system and local analysis tooling |
+| `noise/` | Passthrough noising endpoint that satisfies the task interface |
+| `finals/` | Async participant server and task-container dispatch code |
+| `scripts/` | Local NLP calibration/reporting helpers |
+| `test/` | Task-level test utilities adapted from the competition interface |
 
-## Running the Project
+## Running Selected Components
 
-Initialize submodules:
+This public repo is not intended to reproduce the exact submitted containers without the private assets. Components that do not require omitted weights can still be inspected, tested for syntax, or adapted.
 
-```bash
-git submodule update --init
-```
-
-Install local development dependencies:
+Install development dependencies:
 
 ```bash
 pip install -r requirements-dev.txt
 ```
 
-Build, test, and submit an individual task on the competition workbench:
+Run a syntax check:
 
 ```bash
-til build <task>
-til test <task>
-til submit <task>
+python -m compileall -q ae asr cv finals nlp noise scripts test
 ```
 
-For finals-style orchestration:
-
-```bash
-cd til-26-finals
-bash finals.sh build finals --build_all
-bash finals.sh test
-bash finals.sh submit finals --submit_all
-```
+To run model-backed services, restore equivalent local model assets at the paths expected by each service, such as the CV detector checkpoint or AE policy checkpoint.
 
 ## License
 
 Code in this repository is licensed under the MIT License.
-

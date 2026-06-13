@@ -7,4 +7,4 @@ so the default is set to the heuristic profile.
 
 SUBMISSION_MODE = "heuristic"
 HEURISTIC_PROFILE = "canonical"
-POLICY_PATH = "/workspace/policy_435.zip"
+POLICY_PATH = "/workspace/policy.zip"

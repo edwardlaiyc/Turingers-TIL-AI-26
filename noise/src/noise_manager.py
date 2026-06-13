@@ -1,37 +1,25 @@
-"""Manages the noise model."""
+"""Passthrough noising baseline.
+
+The private competition repo treated this track as lower priority than AE, ASR,
+CV, NLP, and finals integration. The public showcase keeps a valid endpoint that
+preserves the input image and documents the service contract.
+"""
 
 import base64
-import io
-
-from PIL import Image
 
 
 class NoiseManager:
 
     def __init__(self):
-        # This is where you can initialize your model and any static configurations.
-        # TODO
         pass
 
     def noise(self, image: bytes) -> str:
-        """Performs adversarial noising on an image.
+        """Return the original image bytes encoded as base64.
 
         Args:
             image: The image file in bytes.
 
         Returns:
-            A string containing your output image encoded in base64.
+            A base64 string satisfying the noising service contract.
         """
-
-        img = Image.open(io.BytesIO(image))
-        try:
-            # Your noising code goes here.
-            # TODO
-
-            # convert back to b64
-            buffered = io.BytesIO()
-            Image.fromarray(img).save(buffered, format="JPEG")
-            return base64.b64encode(buffered.getvalue()).decode("ascii")
-        except Exception as e:
-            print(f"Error occurred: {e}")
-            return base64.b64encode(image).decode("ascii")
+        return base64.b64encode(image).decode("ascii")

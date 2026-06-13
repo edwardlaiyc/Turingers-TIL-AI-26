@@ -15,6 +15,7 @@ torch
 numpy
 scikit-image
 
-# This is the til_environment package. You'll need this to train and test your
-#AE model. You can import this package using `import til_environment`.
--e ./til-26-ae
+# The private competition repo used an editable til_environment package for AE
+# training and local game simulation. That package is intentionally omitted from
+# this public showcase export, so AE tests that import til_environment are
+# illustrative unless you restore an equivalent environment locally.

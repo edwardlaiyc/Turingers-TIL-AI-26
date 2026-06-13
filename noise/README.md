@@ -1,6 +1,8 @@
-# TODO: Adversarial Noising
+# Adversarial Noising
 
 An additional component to the CV challenge is for you to adversarially noise images for your competitors to use as inputs to their CV models.
+
+This public showcase keeps a passthrough baseline for the noising service. It preserves the task interface while documenting that the team prioritized AE, ASR, CV, NLP, and finals reliability over adversarial noising.
 
 This Readme provides a brief overview of the interface format; see the Wiki for the full [challenge specifications](https://github.com/til-ai/til-26/wiki/Challenge-specifications).
 

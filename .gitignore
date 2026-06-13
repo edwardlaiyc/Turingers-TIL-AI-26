@@ -13,6 +13,8 @@
 *.jpg
 *.jpeg
 *.png
+!assets/
+!assets/brainhack_visual.png
 *.csv
 *.jsonl
 *.log

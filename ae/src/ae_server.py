@@ -1,18 +1,17 @@
 """Configurable AE server.
 
-Default mode is the 10M LSTM RL policy submission. The same entrypoint can also
-serve heuristic personalities for leaderboard A/B submissions by changing
-`submission_profile.py` (or the env-var overrides used by the queue script).
+The private submission served a RecurrentPPO LSTM policy checkpoint. This same
+entrypoint can also serve heuristic personalities by changing
+`submission_profile.py` or the environment-variable overrides below.
 
 Architecture: RecurrentPPO with MlpLstmPolicy, lstm_hidden=64, net_arch=[128].
 Obs: 891-float vector (viewcone + step + direction + bombs + loc + base + mask)
-     matching til-26-ae/train/bomberman_gym_lstm.py:_flat_obs exactly.
+     matching the private AE training environment's flattened observation.
 
 The LSTM hidden state and episode_starts flag are maintained across /ae calls
 within a round and reset on /reset (or when an instance arrives with step==0).
 
-To roll back to the rule-based 0.441 heuristic submission, restore
-ae_server.py from ae_server_heuristic.py.
+For a pure rule-based baseline, use ae_server_heuristic.py.
 """
 
 import os
