@@ -1,0 +1,10 @@
+# Dependencies for the NLP container.
+
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+transformers>=4.45
+accelerate>=0.34
+faiss-cpu>=1.8
+rank-bm25>=0.2.2
+numpy<2
+nltk>=3.8

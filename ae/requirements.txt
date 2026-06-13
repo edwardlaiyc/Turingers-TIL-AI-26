@@ -1,0 +1,8 @@
+# Dependencies for AE (LSTM RL policy submission).
+# To roll back to heuristic-only, remove torch + sb3-contrib lines and revert ae_server.py.
+
+fastapi
+uvicorn[standard]
+numpy
+sb3-contrib==2.8.0
+stable-baselines3==2.8.0
